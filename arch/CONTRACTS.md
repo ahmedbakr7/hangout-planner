@@ -597,7 +597,7 @@ None. Do not add a bus, a websocket, or a domain event for this slice.
 |---|---|
 | `accounts` | id, email unique, password_hash, display_name, created_at |
 | `sessions` | id, account_id, token_hash unique, expires_at |
-| `plans` | id, organizer_account_id, title, timezone, budget_amount_minor, currency, threshold, answered_count, state, join_token unique, attempt_lock, attempt_lock_at, created_at, updated_at, locked_at, cancelled_at null (slice 002) |
+| `plans` | id, organizer_account_id, title, timezone, budget_amount_minor, currency, threshold, answered_count, state, join_token unique, attempt_lock, attempt_lock_at, created_at, updated_at, locked_at |
 | `plan_windows` | id, plan_id, position, local_date, start_local, end_local |
 | `plan_steps` | id, plan_id, position, name |
 | `plan_options` | id, step_id, position, label |
@@ -606,7 +606,7 @@ None. Do not add a bus, a websocket, or a domain event for this slice.
 | `responses` | participant_id pk, start_google_place_id null, start_name null, start_lat null, start_lng null, complete, first_completed_at null |
 | `response_windows` | participant_id, window_id, kind, earliest_local null, latest_local null |
 | `response_picks` | participant_id, step_id, option_id |
-| `invitations` | id, plan_id, account_id, distinguisher, created_at, declined_at null (slice 002). Unique (plan_id, account_id) |
+| `invitations` | id, plan_id, account_id, distinguisher, created_at. Unique (plan_id, account_id) |
 | `link_sessions` | id, token_hash unique, expires_at |
 | `link_session_plans` | link_session_id, plan_id, primary key of both |
 | `proposal_runs` | id, plan_id, started_at, outcome, block_time, block_budget, block_venue_data |
@@ -619,7 +619,7 @@ None. Do not add a bus, a websocket, or a domain event for this slice.
 | `place_searches` | id, participant_id, searched_at. One row per counted call. Rows older than one hour are deleted (ADR-0005) |
 | `step_signals` | proposal_id, step_id, participant_id, signal. Signal is `like` or `dislike`. Absent row is unset |
 
-Enum `plan_state` is `collecting`, `blocked`, `proposed`, `locked`, `cancelled` (slice 002). `cancelled_at` is set exactly when `state` is `cancelled`. Schema changes after `drizzle/0001_init.sql` are numbered files under `drizzle/` (ADR-0020); slice 002 is `drizzle/0002_cancel_and_decline.sql`.
+Enum `plan_state` is `collecting`, `blocked`, `proposed`, `locked`, `cancelled` (slice 002). Slice 002 adds `plans.cancelled_at` and `invitations.declined_at`, both nullable timestamptz, in `drizzle/0002_cancel_and_decline.sql`. They join the tables block above only when T-002-05 adds that migration, because the schema test reads the tables block against the database. `cancelled_at` is set exactly when `state` is `cancelled`. Schema changes after `drizzle/0001_init.sql` are numbered files under `drizzle/` (ADR-0020); slice 002 is `drizzle/0002_cancel_and_decline.sql`.
 
 `answered_count` equals the number of responses with `complete` true. `first_completed_at` is set once, when that participant first becomes complete. State `proposed` or `locked` implies one `proposals` row. State `locked` is that stored outing. No delete route and no delete of these rows in this slice, except `place_searches` rows older than one hour.
 
