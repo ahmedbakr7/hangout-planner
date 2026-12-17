@@ -306,6 +306,12 @@ async function participantCount(planId: string): Promise<number> {
   return Number(rows[0]?.count ?? 0);
 }
 
+const LIVE_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function liveSessionExpiry(): Date {
+  return new Date(Date.now() + LIVE_SESSION_TTL_MS);
+}
+
 async function seedGuestParticipant(
   planId: string,
   displayName: string,
@@ -319,7 +325,7 @@ async function seedGuestParticipant(
     VALUES (
       ${guestId},
       ${hashCookieToken(token)},
-      ${new Date("2027-01-01T00:00:00.000Z")}
+      ${liveSessionExpiry()}
     )
   `;
   const participantId = generateId("prt_");
@@ -721,7 +727,7 @@ describe("POST /v1/join/{token}", () => {
     expect(await participantCount(plan.id)).toBe(1);
   });
 
-  it("T-001-71/AC-6 locked, organizer, and full return 409 plan_locked, organizer_cannot_join, or plan_full and create no participant; POST without X-HP-Request: 1 returns 403 csrf and writes nothing", async () => {
+  it("T-001-71/AC-6 T-001-101/AC-3 locked, organizer, and full return 409 plan_locked, organizer_cannot_join, or plan_full and create no participant; POST without X-HP-Request: 1 returns 403 csrf and writes nothing", async () => {
     const orgEmail = track(uniqueEmail("lock"));
     const memberEmail = track(uniqueEmail("full"));
     const organizer = await register(orgEmail, "Omar");
@@ -768,7 +774,7 @@ describe("POST /v1/join/{token}", () => {
 
     await sql`UPDATE plans SET state = 'collecting', locked_at = NULL WHERE id = ${plan.id}`;
     const taken = new Set<string>();
-    const expires = new Date("2027-01-01T00:00:00.000Z");
+    const expires = liveSessionExpiry();
     for (let index = 0; index < PARTICIPANT_CAP; index += 1) {
       const guestId = `gst_${randomBytes(8).toString("hex")}`;
       extraGuestIds.push(guestId);

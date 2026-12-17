@@ -890,7 +890,7 @@ describe("T-001-10 plans HTTP, through the real stack (ADR-0003: /api/v1 paths)"
     expect(server.unserved).toEqual([]);
   });
 
-  it("T-001-92/AC-4 T-001-10/AC-8 the plans handler tests use Postgres from DATABASE_URL", async () => {
+  it("T-001-92/AC-4 T-001-10/AC-8 T-001-101/AC-1 T-001-101/AC-2 the plans handler tests use Postgres from DATABASE_URL", async () => {
     const files = [
       "src/app/api/v1/currencies/route.test.ts",
       "src/app/api/v1/plans/route.test.ts",
