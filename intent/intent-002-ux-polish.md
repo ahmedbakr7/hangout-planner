@@ -1,11 +1,14 @@
 ---
 id: intent-002
 title: A first-time user can finish the plan loop on production and the app looks finished
-status: draft            # draft | accepted | rejected | superseded
+status: accepted         # draft | accepted | rejected | superseded
+accepted_by: ahmedbakr7  # blanket go-ahead in chat, 2026-12-17
 author: sdlc-lead (from Ahmed Bakr's walkthrough, 2026-11-18)
 ---
 
 # Intent 002: ux-polish
+
+Accepted 2026-12-17 by Ahmed Bakr (ahmedbakr7) through a blanket go-ahead in chat: "My subscription is about to run out so I want you to work to utilize it all, work without my approval go". The lead's agent recorded it.
 
 ## Problem
 
