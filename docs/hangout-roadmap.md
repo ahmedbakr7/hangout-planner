@@ -22,6 +22,7 @@ Date: 2026-10-29. Main: `e8d11f2`, kit pin `27c9f92` (tag v5.5.0, ADR-0016).
 - Approvals are trust-based (`[approval] trust_unsigned = true`, one GitHub identity). A ticket PR's `sdlc/approval` turns green on a `role: review` record from a session that did not build the ticket. Since kit v3.0.0, a PR with no ticket needs a `role: review` record and a `role: lead` record; a fresh session with no development context reviews every PR, lead PRs included.
 - T-001-33 is `done`. #73 was squash-merged, which buried its `Sdlc-Ticket` trailer, so main read it as `ready`. #74 merged the original commits (`a11821e`, `34f518a`) with a merge commit and no content change; derived status now reads `done`. The recovery is in the pilot report.
 - Repo settings allow merge commits only. Squash and rebase merging are disabled.
+- Gate red on main since 2026-12-01 (found 2026-12-17 on `ed37e0e`): `src/app/api/v1/plans/[planId]/route.test.ts` seeds live link and guest sessions that expire on 2026-12-01, so `T-001-36/AC-1` gets 404 instead of 403, and the e2e child run `T-001-92/AC-4` fails with it. Two cap tests expire on 2027-01-01. T-001-101 (`type: test`) makes the seeded sessions expire relative to now. Every PR's `gate` stays red until it lands.
 
 ## Plan, in order
 
