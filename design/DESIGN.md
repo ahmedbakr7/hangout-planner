@@ -120,10 +120,10 @@ One header on every surface, above the page heading. Start side: the product nam
 ## Feedback (spec-002)
 
 - **Hints.** Every input has a visible label and, under it, a hint in `text-muted` at the body size one step down, or a placeholder when the page's Field copy table says so. A field error replaces nothing: it sits under the hint in `danger`. Placeholders are examples, never the only label.
-- **Pending actions.** A pressed action that waits for the server shows its pending label from the page file, a spinner icon on the start side, and `disabled`, within 100 ms (N-002-1). Fading the button alone is not enough. On failure it returns to its label and the page's error state shows.
+- **Pending actions.** A pressed action that waits for the server shows its pending label from the page file, a small spinner on the start side (CSS, no icon package), and `disabled`, within 100 ms (N-002-1). Fading the button alone is not enough. On failure it returns to its label and the page's error state shows.
 - **Loading.** A page or section that is loading shows placeholders shaped like its content (`bg-muted`, `rounded-md`). No spinner-only screen. No fake values.
 - **Empty.** Empty copy names the next action and uses `text-muted`, never `danger`.
-- **Dialogs.** A destructive confirmation (cancel plan) uses the shadcn alert dialog: the destructive action in `danger`, the safe one as the default focus.
+- **Dialogs.** A destructive confirmation (cancel plan) is a modal dialog built from the existing kit (Card, Button): the destructive action in `danger`, the safe one as the default focus, Escape closes it. `/architect` picks the primitive.
 - **Copy feedback.** "Link copied" replaces the copy button's label for 2 s.
 
 ## Status roles (spec-002)
