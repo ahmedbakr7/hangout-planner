@@ -264,6 +264,12 @@ type JoinBody = {
   join_path?: string;
 };
 
+const LIVE_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function liveSessionExpiry(): Date {
+  return new Date(Date.now() + LIVE_SESSION_TTL_MS);
+}
+
 describe("POST /v1/plans/{planId}/join", () => {
   it("accepts kind account only, uses the account display name, and does not return the join token", async () => {
     const orgEmail = track(uniqueEmail("org"));
@@ -400,7 +406,7 @@ describe("POST /v1/plans/{planId}/join", () => {
     expect(await participantCount(plan.id)).toBe(2);
   });
 
-  it("T-001-94/AC-2 T-001-15/AC-5 locked, organizer, and full use the same 409s as token join and create no participant", async () => {
+  it("T-001-94/AC-2 T-001-15/AC-5 T-001-101/AC-3 locked, organizer, and full use the same 409s as token join and create no participant", async () => {
     const orgEmail = track(uniqueEmail("lock"));
     const invitedEmail = track(uniqueEmail("full"));
     const organizer = await register(orgEmail, "Omar");
@@ -433,7 +439,7 @@ describe("POST /v1/plans/{planId}/join", () => {
 
     await sql`UPDATE plans SET state = 'collecting', locked_at = NULL WHERE id = ${plan.id}`;
     const taken = new Set<string>(["k7m2"]);
-    const expires = new Date("2027-01-01T00:00:00.000Z");
+    const expires = liveSessionExpiry();
     for (let index = 0; index < PARTICIPANT_CAP; index += 1) {
       const guestId = `gst_${randomBytes(8).toString("hex")}`;
       extraGuestIds.push(guestId);

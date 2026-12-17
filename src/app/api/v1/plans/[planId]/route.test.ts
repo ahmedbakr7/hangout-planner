@@ -293,8 +293,14 @@ type OrganizerPlanBody = {
   join_path?: string;
 };
 
+const LIVE_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function liveSessionExpiry(): Date {
+  return new Date(Date.now() + LIVE_SESSION_TTL_MS);
+}
+
 describe("GET /v1/plans/{planId}", () => {
-  it("T-001-36/AC-1 returns the organizer document with editable, counts, and participants in created_at then id order, and includes no starting points, step picks, or itinerary", async () => {
+  it("T-001-36/AC-1 T-001-101/AC-2 returns the organizer document with editable, counts, and participants in created_at then id order, and includes no starting points, step picks, or itinerary", async () => {
     const email = track(uniqueEmail("org"));
     const organizer = await register(email, "Omar");
     const plan = await openPlan(organizer.token, { title: "Thursday in Maadi" });
@@ -314,25 +320,25 @@ describe("GET /v1/plans/{planId}", () => {
     extraGuestIds.push(guestId);
     await sql`
       INSERT INTO guest_sessions (id, token_hash, expires_at)
-      VALUES (${guestId}, ${`hash-${guestId}`}, ${new Date("2026-12-01T00:00:00.000Z")})
+      VALUES (${guestId}, ${`hash-${guestId}`}, ${liveSessionExpiry()})
     `;
     const guest2 = `gst_${randomBytes(8).toString("hex")}`;
     extraGuestIds.push(guest2);
     await sql`
       INSERT INTO guest_sessions (id, token_hash, expires_at)
-      VALUES (${guest2}, ${`hash-${guest2}`}, ${new Date("2026-12-01T00:00:00.000Z")})
+      VALUES (${guest2}, ${`hash-${guest2}`}, ${liveSessionExpiry()})
     `;
     const guest3 = `gst_${randomBytes(8).toString("hex")}`;
     extraGuestIds.push(guest3);
     await sql`
       INSERT INTO guest_sessions (id, token_hash, expires_at)
-      VALUES (${guest3}, ${`hash-${guest3}`}, ${new Date("2026-12-01T00:00:00.000Z")})
+      VALUES (${guest3}, ${`hash-${guest3}`}, ${liveSessionExpiry()})
     `;
     const guest4 = `gst_${randomBytes(8).toString("hex")}`;
     extraGuestIds.push(guest4);
     await sql`
       INSERT INTO guest_sessions (id, token_hash, expires_at)
-      VALUES (${guest4}, ${`hash-${guest4}`}, ${new Date("2026-12-01T00:00:00.000Z")})
+      VALUES (${guest4}, ${`hash-${guest4}`}, ${liveSessionExpiry()})
     `;
 
     const [firstId, secondId] =
@@ -439,7 +445,7 @@ describe("GET /v1/plans/{planId}", () => {
     }
   });
 
-  it("T-001-36/AC-1 returns 403 organizer_only for a participant, invited account, or link reader, 404 for a stranger, and 409 plan_locked when locked", async () => {
+  it("T-001-36/AC-1 T-001-101/AC-1 returns 403 organizer_only for a participant, invited account, or link reader, 404 for a stranger, and 409 plan_locked when locked", async () => {
     const orgEmail = track(uniqueEmail("lock"));
     const memberEmail = track(uniqueEmail("member"));
     const invitedEmail = track(uniqueEmail("invited"));
@@ -470,7 +476,7 @@ describe("GET /v1/plans/{planId}", () => {
       VALUES (
         ${linkId},
         ${hashCookieToken(linkToken)},
-        ${new Date("2026-12-01T00:00:00.000Z")}
+        ${liveSessionExpiry()}
       )
     `;
     await sql`
@@ -486,7 +492,7 @@ describe("GET /v1/plans/{planId}", () => {
       VALUES (
         ${guestId},
         ${hashCookieToken(guestToken)},
-        ${new Date("2026-12-01T00:00:00.000Z")}
+        ${liveSessionExpiry()}
       )
     `;
     await sql`
@@ -572,7 +578,7 @@ describe("PATCH /v1/plans/{planId}", () => {
     extraGuestIds.push(guestId);
     await sql`
       INSERT INTO guest_sessions (id, token_hash, expires_at)
-      VALUES (${guestId}, ${`hash-${guestId}`}, ${new Date("2026-12-01T00:00:00.000Z")})
+      VALUES (${guestId}, ${`hash-${guestId}`}, ${liveSessionExpiry()})
     `;
     await sql`
       INSERT INTO participants (
