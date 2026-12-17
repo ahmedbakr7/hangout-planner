@@ -4,7 +4,7 @@ title: "Tests: one shared child-Vitest helper for the shipped-coverage e2e files
 type: test
 status: ready
 risk: low
-depends_on: [T-001-91, T-001-92, T-001-94]
+depends_on: [T-001-91, T-001-92, T-001-94, T-001-101]
 files:
   - "e2e/child-vitest.ts"
   - "e2e/child-vitest.e2e.ts"
