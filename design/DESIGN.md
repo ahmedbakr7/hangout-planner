@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Design system for spec-001. Product roles below stay the same; the implementation kit is **shadcn/ui + Radix** with **Tailwind CSS variables**, per ADR-0002. Hex and raw sizes live only in the theme stylesheet (`src/app/globals.css` and/or `src/app/tokens.css`). Components use semantic Tailwind classes (`bg-background`, `text-foreground`, `bg-primary`, …), never raw hex.
+Design system for spec-001, revised for spec-002 (UX polish). Product roles below stay the same; the implementation kit is **shadcn/ui + Radix** with **Tailwind CSS variables**, per ADR-0002. Hex and raw sizes live only in the theme stylesheet (`src/app/globals.css` and/or `src/app/tokens.css`). Components use semantic Tailwind classes (`bg-background`, `text-foreground`, `bg-primary`, …), never raw hex.
 
 ## Theme mapping (product → shadcn)
 
@@ -108,3 +108,38 @@ One ramp for Arabic and English: `title`, `section`, `body`, `caption`. The Arab
 ## Motion
 
 This slice does not require motion. Lock, error, and proposal-ready each have a visible state with text.
+
+## Header (spec-002, F-002-7)
+
+One header on every surface, above the page heading. Start side: the product name, which links to home. End side: the language control, then the account control.
+
+- Signed in: the account display name (`text-muted`, truncated with an ellipsis past one line) and "Sign out" / "تسجيل الخروج" as a secondary button.
+- Signed out: "Sign in" / "تسجيل الدخول" as a secondary button. Absent on the account gate itself.
+- At 390px the header stays one row: the product name may shorten to the icon; the controls never wrap under it.
+
+## Feedback (spec-002)
+
+- **Hints.** Every input has a visible label and, under it, a hint in `text-muted` at the body size one step down, or a placeholder when the page's Field copy table says so. A field error replaces nothing: it sits under the hint in `danger`. Placeholders are examples, never the only label.
+- **Pending actions.** A pressed action that waits for the server shows its pending label from the page file, a small spinner on the start side (CSS, no icon package), and `disabled`, within 100 ms (N-002-1). Fading the button alone is not enough. On failure it returns to its label and the page's error state shows.
+- **Loading.** A page or section that is loading shows placeholders shaped like its content (`bg-muted`, `rounded-md`). No spinner-only screen. No fake values.
+- **Empty.** Empty copy names the next action and uses `text-muted`, never `danger`.
+- **Dialogs.** A destructive confirmation (cancel plan) is a modal dialog built from the existing kit (Card, Button): the destructive action in `danger`, the safe one as the default focus, Escape closes it. `/architect` picks the primitive.
+- **Copy feedback.** "Link copied" replaces the copy button's label for 2 s.
+
+## Status roles (spec-002)
+
+| Status | Role |
+|---|---|
+| Plan `cancelled` | `text-muted` |
+| Invite `pending` | `text-muted` |
+| Invite `accepted` | `success` |
+| Invite `declined` | `warning` |
+| Participant `answered` / `in progress` | `success` / `warning` (unchanged) |
+
+## Widths (spec-002, N-002-2)
+
+Every state in `design/pages/*.md` is checked at 390px and 1280px (ADR-0019). Nothing scrolls horizontally. Long titles, names and place names wrap; they are never clipped.
+
+## Site icon (spec-002, N-002-3)
+
+A product icon: the brand `accent` (`#0e6b4f`) square with rounded corners (`radius-md` proportion) and a light `surface` mark. The site icon request answers with it on every surface. Hex appears only in the icon file and the theme CSS.

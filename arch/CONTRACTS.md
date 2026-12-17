@@ -1,6 +1,6 @@
-# CONTRACTS — slice 001 core plan loop
+# CONTRACTS — slice 001 core plan loop, slice 002 UX polish
 
-Accepted with `decisions/ADR-0001-stack.md`. These are the only HTTP routes, tables, and external calls for this slice. There is no public event.
+Accepted with `decisions/ADR-0001-stack.md`; slice 002 changes (`arch/plan-002-ux-polish.md`, ADR-0020, ADR-0021) are marked "(slice 002)". These are the only HTTP routes, tables, and external calls for this slice. There is no public event.
 
 JSON objects use the field names below. Unknown request fields are ignored. Missing required fields are `validation_failed`.
 
@@ -27,11 +27,13 @@ Every 400, 401, 403, 404, 409, 429, and 503 body is:
 | 401 | `unauthenticated` | `missing_session` or `bad_credentials` |
 | 403 | `forbidden` | `csrf`, `organizer_only`, `not_cohort` |
 | 404 | `not_found` | omitted, or `account_not_found` on invite |
-| 409 | `conflict` | `email_taken`, `field_frozen`, `plan_locked`, `responses_closed`, `not_proposed`, `not_blocked`, `not_locked`, `attempt_in_progress`, `not_an_alternative`, `route_unavailable`, `organizer_cannot_join`, `cannot_invite_self`, `plan_full` |
+| 409 | `conflict` | `email_taken`, `field_frozen`, `plan_locked`, `responses_closed`, `not_proposed`, `not_blocked`, `not_locked`, `attempt_in_progress`, `not_an_alternative`, `route_unavailable`, `organizer_cannot_join`, `cannot_invite_self`, `plan_full`, `plan_cancelled`, `already_joined` (slice 002) |
 | 429 | `rate_limited` | omitted |
 | 503 | `upstream` | omitted |
 
 Field codes: `required`, `too_long`, `not_positive`, `below_min`, `above_max`, `end_before_start`, `bad_timezone`, `bad_currency`, `bad_email`, `bad_time`, `outside_window`, `not_one`, `frozen`, `unknown`.
+
+A 503 `upstream` from a Google call carries a `message` naming the call, Google's HTTP status and Google's `error.status` (for example `"places search failed: google 403 PERMISSION_DENIED"`), or `"network"` when no HTTP answer arrived. It never carries the key or a request header (slice 002, N-002-5). Clients do not show `message`.
 
 A 404 body is the envelope only. It carries no other plan's title, people, or places.
 
@@ -75,6 +77,17 @@ Evaluate in this order. The first match wins. Anyone else who asks about a plan 
 Organizer actions (create is "any account"): structural edit, invite, swap, retry, lock, organizer plan read. A participant who tries one gets 403 `organizer_only` when they are allowed to know the plan. A stranger gets 404.
 
 The organizing account is never inserted as a participant.
+
+### Cancelled plans (slice 002, ADR-0021)
+
+`cancelled` is the fifth plan state. It is final: no route leaves it. After authz, a cancelled plan answers:
+
+- **Writes** (`PATCH /api/v1/plans/{planId}`, invitations send, both joins, decline, response PUT, proposal attempts, swap, signal, lock, cancel): 409 `plan_cancelled`, writing nothing. `plan_cancelled` is checked before `plan_locked` and every other 409.
+- **Organizer reads**: `GET /api/v1/plans/{planId}` answers 200 with `state: "cancelled"` (below). `GET /api/v1/plans/{planId}/invite` answers 409 `plan_cancelled`.
+- **Other reads** (`response`, `place-searches`, `proposal`, `confirmed`): 409 `plan_cancelled` for callers allowed to know the plan; strangers still get 404.
+- **Opening and join token reads**: `next: "cancelled"` with the `cancelled` object (below), for every caller but the organizer, whose `next` is `organizer`.
+
+A page that gets `plan_cancelled` or `next: "cancelled"` renders its Cancelled state (`design/pages/*.md`) from the opening body and does not redirect.
 
 ## HTTP
 
@@ -141,13 +154,13 @@ Authz: account. Plans this account organizes, `updated_at` descending, at most 1
 ```json
 {
   "plans": [
-    { "id": "pln_…", "title": "Thursday in Maadi", "answered_count": 1, "threshold": 3, "state": "collecting" }
+    { "id": "pln_…", "title": "Thursday in Maadi", "answered_count": 1, "people_count": 3, "threshold": 3, "state": "collecting" }
   ],
   "truncated": false
 }
 ```
 
-Empty is `{ "plans": [], "truncated": false }`. No plan they only joined. No other account's plan.
+`state` may be `cancelled`. `people_count` is defined under `GET /api/v1/plans/{planId}` (slice 002). Empty is `{ "plans": [], "truncated": false }`. No plan they only joined. No other account's plan.
 
 ### GET /api/v1/plans/{planId}
 
@@ -161,10 +174,15 @@ Authz: organizer. 409 `plan_locked` when locked (the confirmed route is the read
   "timezone": "Africa/Cairo",
   "windows": [{ "id": "win_…", "local_date": "2026-10-02", "start_local": "18:00", "end_local": "23:00" }],
   "budget": { "amount_minor": 50000, "currency": "EGP" },
-  "steps": [{ "id": "stp_…", "name": "Dinner", "options": [{ "id": "opt_…", "label": "Koshary" }] }],
+  "steps": [{ "id": "stp_…", "name": "Dinner", "options": [{ "id": "opt_…", "label": "Koshary", "pick_count": 1 }] }],
   "threshold": 3,
   "answered_count": 1,
   "in_progress_count": 2,
+  "people_count": 4,
+  "invitations": [
+    { "display_name": "Hana", "distinguisher": "k7m2", "status": "pending" }
+  ],
+  "cancelled_at": null,
   "participants": [
     { "id": "prt_…", "display_name": "Nour", "distinguisher": "a3k9", "status": "answered" }
   ],
@@ -180,7 +198,16 @@ Authz: organizer. 409 `plan_locked` when locked (the confirmed route is the read
 }
 ```
 
-`status` is `answered` or `in_progress`. `in_progress_count` is participants minus `answered_count`. Order is participant `created_at`, then id. No starting points, step picks, or itinerary.
+`status` is `answered` or `in_progress`. `in_progress_count` is participants minus `answered_count`. Order is participant `created_at`, then id. No starting points, no individual picks, no itinerary.
+
+Slice 002 fields:
+
+- `pick_count` on each option: the number of participants with a complete response whose pick for that step is that option. Who picked is never returned.
+- `invitations`: the same rows and order as `GET /api/v1/plans/{planId}/invite`.
+- `people_count`: participants plus pending invitations (invite `status: "pending"`). Declined and accepted invitations add nothing (an accepted invitee is already a participant).
+- `cancelled_at`: `null`, or the cancel instant (ISO 8601 UTC) when `state` is `cancelled`.
+
+While `cancelled`, the document is returned with every `editable` key `false` or `frozen`.
 
 `editable.budget` is `any`, `raise`, or `frozen`. `editable.threshold` is `any`, `lower`, or `frozen`.
 
@@ -190,6 +217,7 @@ Authz: organizer. 409 `plan_locked` when locked (the confirmed route is the read
 | `collecting` | ≥ 1 | title; budget `raise`; threshold `lower`; the rest frozen |
 | `blocked` | any | title; budget `raise`; the rest frozen |
 | `proposed` | any | title; the rest frozen |
+| `cancelled` | any | nothing (slice 002) |
 
 While `collecting`, `answered_count` is below the threshold. The count can sit above the threshold once the plan has left `collecting`.
 
@@ -209,11 +237,12 @@ Authz: organizer, participant, or invited account.
 {
   "plan_id": "pln_…",
   "next": "respond",
-  "preview": null
+  "preview": null,
+  "cancelled": null
 }
 ```
 
-`next` is `organizer`, `respond`, `proposal`, `confirmed`, or `join`.
+`next` is `organizer`, `respond`, `proposal`, `confirmed`, `join`, or `cancelled` (slice 002).
 
 | Caller | State | `next` |
 |---|---|---|
@@ -225,7 +254,9 @@ Authz: organizer, participant, or invited account.
 | Invited, not a participant | not locked | `join` |
 | Invited, not a participant | locked | `confirmed` |
 
-`preview` is the join preview object when `next` is `join`, otherwise `null`.
+| Anyone but the organizer | `cancelled` | `cancelled` |
+
+`preview` is the join preview object when `next` is `join`, otherwise `null`. `cancelled` is `{ "title": "Thursday in Maadi", "organizer_display_name": "Omar" }` when `next` is `cancelled`, otherwise `null` (slice 002).
 
 ### GET /api/v1/plans/{planId}/invite
 
@@ -235,12 +266,12 @@ Authz: organizer. 409 `plan_locked` when locked.
 {
   "join_path": "/join/jt_…",
   "invitations": [
-    { "display_name": "Hana", "distinguisher": "k7m2", "status": "invited" }
+    { "display_name": "Hana", "distinguisher": "k7m2", "status": "pending" }
   ]
 }
 ```
 
-`join_path` is stable for the life of the plan. Status is `invited` (no participant yet), `joined` (participant, response not complete), or `answered` (response complete). One row per account, `created_at` ascending. Sending again does not add a row.
+`join_path` is stable for the life of the plan. Status (slice 002) is `accepted` when the invited account is a participant of this plan, else `declined` when the invitation has `declined_at`, else `pending`. It replaces `invited` / `joined` / `answered`. One row per account, `created_at` ascending. Sending again does not add a row.
 
 ### POST /api/v1/plans/{planId}/invitations
 
@@ -248,7 +279,7 @@ Authz: organizer. Not locked. Body `{ "email": "hana@example.com" }`.
 
 200 returns the one sent-list row for that account. Creates the invitation when missing, and reuses the participant distinguisher when that account already joined. Does not change `answered_count`.
 
-404 `account_not_found` when no account has that email. 400 when the email shape is invalid. 409 `cannot_invite_self` for the organizer's own email. 409 `plan_locked` when locked. Those failures add no row.
+404 `account_not_found` when no account has that email. 400 when the email shape is invalid. 409 `cannot_invite_self` for the organizer's own email. 409 `plan_locked` when locked. 409 `plan_cancelled` when cancelled. Those failures add no row.
 
 ### GET /api/v1/invitations
 
@@ -257,13 +288,19 @@ Authz: account. Invitations for this account, `created_at` descending, at most 1
 ```json
 {
   "invitations": [
-    { "plan_id": "pln_…", "title": "Thursday in Maadi", "organizer_display_name": "Omar" }
+    { "plan_id": "pln_…", "title": "Thursday in Maadi", "organizer_display_name": "Omar", "state": "collecting", "status": "pending" }
   ],
   "truncated": false
 }
 ```
 
-One row per plan. A second invite does not add a second row.
+One row per plan. A second invite does not add a second row. `state` is the plan state, `status` the invite status as on the invite route (slice 002).
+
+### POST /api/v1/plans/{planId}/decline
+
+Slice 002. Authz: an account with an invitation on this plan. If that account is already a participant: 409 `already_joined`. Any caller without an invitation on this plan, the organizer included, gets 404. No body. 409 `plan_cancelled` when cancelled, 409 `plan_locked` when locked.
+
+Sets `invitations.declined_at` when it is null and answers 200 `{ "plan_id": "pln_…", "status": "declined" }`. A second decline answers the same 200 and keeps the first instant. A later join of that account makes the status `accepted` and leaves `declined_at` as stored.
 
 ### GET /api/v1/join/{token}
 
@@ -283,11 +320,17 @@ Same body shape as opening. Also:
   "timezone": "Africa/Cairo",
   "windows": [{ "local_date": "2026-10-02", "start_local": "18:00", "end_local": "23:00" }],
   "budget": { "amount_minor": 50000, "currency": "EGP" },
-  "step_names": ["Dinner", "Coffee"]
+  "step_names": ["Dinner", "Coffee"],
+  "steps": [
+    { "name": "Dinner", "option_labels": ["Koshary", "Grill"] },
+    { "name": "Coffee", "option_labels": ["Cafe", "Juice bar"] }
+  ]
 }
 ```
 
-Preview omits option labels, counts, threshold, statuses, starting points, and any itinerary.
+Preview omits counts, threshold, statuses, starting points, and any itinerary. Slice 002 adds `steps`: each step's name and its option labels in step and option order (F-002-26); `step_names` stays for existing callers.
+
+Cancelled (slice 002): `next` is `cancelled`, `preview` null and `cancelled` set, for any token holder but the organizer.
 
 ### POST /api/v1/join/{token}
 
@@ -459,6 +502,12 @@ Authz: a participant who is in the stored cohort, state `proposed`. Others who c
 
 Authz: organizer, state `proposed`. 200 returns the confirmed document and sets state `locked`. `collecting` and `blocked` are 409 `not_proposed`. Already locked is 409 `plan_locked`. There is no unlock route.
 
+### POST /api/v1/plans/{planId}/cancel
+
+Slice 002, ADR-0021. Authz: organizer. A participant, invited account or link reader gets 403 `organizer_only`; a stranger 404. No body.
+
+From `collecting`, `blocked`, `proposed` or `locked`: sets `state` to `cancelled` and `cancelled_at` to now in one transaction, and answers 200 with the organizer plan document (`state: "cancelled"`). Already cancelled: 409 `plan_cancelled`. While a proposal attempt holds `attempt_lock`: 409 `attempt_in_progress` (ADR-0004) and nothing changes. No row is deleted.
+
 ### GET /api/v1/plans/{planId}/confirmed
 
 Authz: organizer, participant, invited account, or link reader. Not locked: 409 `not_locked` for those callers, 404 for anyone else. Locked 200:
@@ -570,6 +619,8 @@ None. Do not add a bus, a websocket, or a domain event for this slice.
 | `place_searches` | id, participant_id, searched_at. One row per counted call. Rows older than one hour are deleted (ADR-0005) |
 | `step_signals` | proposal_id, step_id, participant_id, signal. Signal is `like` or `dislike`. Absent row is unset |
 
+Enum `plan_state` is `collecting`, `blocked`, `proposed`, `locked`, `cancelled` (slice 002). Slice 002 adds `plans.cancelled_at` and `invitations.declined_at`, both nullable timestamptz, in `drizzle/0002_cancel_and_decline.sql`. They join the tables block above only when T-002-05 adds that migration, because the schema test reads the tables block against the database. `cancelled_at` is set exactly when `state` is `cancelled`. Schema changes after `drizzle/0001_init.sql` are numbered files under `drizzle/` (ADR-0020); slice 002 is `drizzle/0002_cancel_and_decline.sql`.
+
 `answered_count` equals the number of responses with `complete` true. `first_completed_at` is set once, when that participant first becomes complete. State `proposed` or `locked` implies one `proposals` row. State `locked` is that stored outing. No delete route and no delete of these rows in this slice, except `place_searches` rows older than one hour.
 
 ## External Google
@@ -585,6 +636,8 @@ Server only. Header `X-Goog-Api-Key`. Never a wildcard field mask.
 Start search and start details use mask `places.id,places.displayName,places.location` (details: `id,displayName,location`). They do not request `priceRange`. Start search uses the participant's locale and the same region bias as venues, with no location circle required. Venue mask includes `places.priceRange`.
 
 Route field mask: `originIndex,destinationIndex,status,condition,duration`. One matrix of cohort starts × the first step's pool stays ≤ 625 elements because the participant cap is 100 and the pool is at most 5. Between-step pairs are batched the same way. v1 does not chunk past 625; a need to chunk is a new ADR.
+
+Every non-2xx Google answer and every network failure is logged once on the server, as one line with the call name, Google's HTTP status and Google's `error.status` and `error.details[].reason` when the body has them. The line never includes the API key, a request header, or a participant's query text (slice 002, N-002-5). The route then answers 503 `upstream` as above.
 
 Tests use fakes. No unit or handler test calls these hosts.
 
@@ -632,7 +685,11 @@ No HTTP contract beyond the fields above:
 
 - Chrome in Arabic and English, RTL for Arabic, English fallback string inside RTL (F-001-1, F-001-2, N-001-1).
 - Language control. Switching it keeps unsaved create, invite, join, and response input (F-001-4).
-- Create's timezone starts from `Intl.DateTimeFormat().resolvedOptions().timeZone` and stays editable (F-001-13).
+- Create's timezone starts as `Africa/Cairo` and stays editable (slice 002, F-002-13; replaces the environment default).
+- Header with sign-out on every page; sign-out is `DELETE /api/v1/sessions` (slice 002, F-002-7, F-002-8).
+- Field hints, pending labels, loading placeholders and empty copy (slice 002, F-002-10..12, N-002-1).
+- The site icon: Next's app-directory icon file convention (`src/app/favicon.ico`), so `/favicon.ico` answers 200 (slice 002, N-002-3). Not a page and not in the `pages` block.
+- Join-link copy on the organizer plan surface uses the `join_path` from `GET /api/v1/plans/{planId}/invite` (slice 002, F-002-17).
 - Copying the link. On clipboard failure the link text stays visible (N-001-19).
 - Block, wait, and fairness sentences. Waiting is `text-muted`. Time block, budget block, and venue-data error are `danger`. Fairness is `warning` and includes no money. Both time and budget sentences show together when both flags are true. A missing duration is not rendered as zero (N-001-9, N-001-10, F-001-30).
 - Like and dislike counts render as the none copy when both are 0.

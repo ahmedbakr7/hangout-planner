@@ -1,28 +1,64 @@
 # Surface: Invite
 
-Who: the organizing account, while the plan is `collecting`, `blocked`, or `proposed`.
-Spec: F-001-16, F-001-17, F-001-18, F-001-19, N-001-19.
-`[DECISION: stable-link]`, `[DECISION: invite-until-lock]`, `[DECISION: invite-by-email]`.
-The identifier field takes the invitee's account email. Match is exact after trim and lowercase. No handle, no phone, no search.
+Who: the organizing account, while the plan is `collecting`, `blocked` or `proposed`.
+Spec: F-001-16, F-001-17, F-001-18, F-001-19, N-001-19, F-002-10, F-002-11, F-002-12, F-002-17, F-002-20, F-002-24.
+`[DECISION: stable-link]`, `[DECISION: invite-until-lock]`, `[DECISION: invite-by-email]`. At `locked` the link opens the confirmed surface; at `cancelled` this surface shows the Cancelled state.
 
-At `locked` this surface is absent. The link opens the confirmed surface.
+Direction follows the UI language (`design/DESIGN.md`). Every state below shows the header (`design/DESIGN.md` § Header). Copy is given as English / Arabic; `messages/en.json` and `messages/ar.json` carry it.
 
-Direction follows the UI language (`design/DESIGN.md`).
+### Screens (ADR-0019)
+
+`browser/screens-<page>.spec.ts` visits each `##` state section below (every `##` heading in this file is a state), in this order, in `en` and `ar`, at 390px and 1280px.
+
+1. Loading — reached by: opening invite while the page is held.
+2. Empty — reached by: a plan with no in-app invitations.
+3. Pending — reached by: sending while the request is held.
+4. Loaded — reached by: three invitations, one pending, one accepted, one declined.
+5. Error, send failed — reached by: an email with no account.
+6. Error, copy failed — reached by: denying clipboard permission.
+7. Cancelled — reached by: a cancelled plan.
+8. Error — reached by: the plan request failing on purpose.
+
+### Field copy
+
+| Field | Label | Hint or placeholder |
+|---|---|---|
+| Identifier | "Friend's account email" / "إيميل حساب صاحبك" | placeholder "friend@example.com"; hint "They need an account already. Anyone else can use the link." / "لازم يكون عنده حساب. أي حد تاني يقدر يستخدم الرابط." |
+
+### Pending actions
+
+| Action | Pending label |
+|---|---|
+| Send invitation | "Sending…" / "جاري الإرسال…" |
+
+## Loading
+
+Header, link-row placeholder, field placeholder.
 
 ## Empty
 
-Link text is visible and the copy control is present. The in-app section has the identifier field and an empty sent list (`text-muted`: no in-app invitations yet). No friend list, no suggestions, no past co-planners.
+Link text with "Copy join link"; the identifier field; "No in-app invitations yet. Send one by email, or share the link." / "لسه مفيش دعوات. ابعت واحدة بالإيميل، أو شارك الرابط." in `text-muted`.
 
-## Error
+## Pending
 
-Identification failed or send failed: inline `danger` on the in-app section. Answered count is unchanged. No new invitations row exists for that attempt. The link section stays usable.
-
-Copy failed: `danger` on the copy control, and the link text remains visible (N-001-19).
-
-The plan failed to load: full-surface `danger` and retry, with no other plan's link.
+"Send" shows "Sending…" and is disabled; the field keeps its value.
 
 ## Loaded
 
-The shareable link for this plan is shown and can be copied. Sent in-app invitations list each invited account once, with that account's display name and a status of `invited`, `joined`, or `answered`. Sending again to an account already invited to this plan keeps one row (F-001-18).
+The link and its copy control. Each invitation once with display name and "Pending", "Accepted" or "Declined", same copy and roles as the organizer plan surface (F-002-20). Sending again to an invited account keeps one row (F-001-18).
 
-The identifier field does not resolve by picking from a stored social list.
+## Error, send failed
+
+"No account uses that email. Share the link instead." / "مفيش حساب بالإيميل ده. شارك الرابط بدل كده." or "The invitation could not be sent. Try again." / "مقدرناش نبعت الدعوة. حاول تاني." inline in `danger`. No new row. The link stays usable.
+
+## Error, copy failed
+
+"Copy failed. Select the link and copy it." in `danger`; the link text stays visible (N-001-19).
+
+## Cancelled
+
+Title and "You cancelled this plan." No link, field or list.
+
+## Error
+
+"This plan could not be loaded." in `danger` with "Retry". No other plan's link.
