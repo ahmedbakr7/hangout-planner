@@ -1,32 +1,65 @@
 # Surface: Join
 
 Who: a person opening a share link or an invitation who has not joined, while the plan is not locked.
-Spec: F-001-10, F-001-11, F-001-39, N-001-3, N-001-17, N-001-18, N-001-20.
-`[DECISION: join-to-see-itinerary]`, `[DECISION: anonymous-this-session]`.
+Spec: F-001-10, F-001-11, F-001-39, N-001-3, N-001-17, N-001-18, N-001-20, F-002-10, F-002-11, F-002-24, F-002-26, N-002-1, N-002-2.
+`[DECISION: join-to-see-itinerary]`, `[DECISION: anonymous-this-session]`. N-001-18 is replaced for option labels only (F-002-26). While `locked`, open shows the confirmed surface.
 
-While `locked`, open shows the confirmed surface and this surface is absent.
+Direction follows the UI language (`design/DESIGN.md`). Every state below shows the header (`design/DESIGN.md` § Header). Copy is given as English / Arabic; `messages/en.json` and `messages/ar.json` carry it.
 
-Direction follows the UI language (`design/DESIGN.md`).
+### Screens (ADR-0019)
 
-## Empty
+`browser/screens-<page>.spec.ts` visits each `##` state section below (every `##` heading in this file is a state), in this order, in `en` and `ar`, at 390px and 1280px.
 
-This surface always has a plan preview when the link resolves and the plan is not locked. There is no separate chrome-only empty. An unknown link is the error state.
+1. Loading — reached by: opening the link while the request is held (ADR-0008, client load).
+2. Preview — reached by: a valid link to a collecting plan with two steps of two and three options.
+3. Without an account — reached by: pressing Join without an account.
+4. Pending — reached by: submitting a name while the request is held.
+5. Error, name required — reached by: submitting a blank name.
+6. Error, join failed — reached by: the join request failing on purpose.
+7. Error, unknown link — reached by: a link that resolves to no plan.
+8. Cancelled — reached by: the link of a cancelled plan.
 
-## Error
+### Field copy
 
-The link does not resolve to a plan. `danger`. No create form, no other plan's title, no participant list.
+| Field | Label | Hint or placeholder |
+|---|---|---|
+| Display name | "Your name" / "اسمك" | placeholder "Nour"/"نور"; hint "People in this plan see this name." / "اللي في الخطة هيشوفوا الاسم ده." |
 
-Account join failed: the person is back here, still not a participant (N-001-3). The without-account action remains.
+### Pending actions
 
-A display name that is empty after trim: the field is identified, and no participant is created.
+| Action | Pending label |
+|---|---|
+| Join without an account | "Joining…" / "جاري الانضمام…" |
+| Join with an account | "Joining…" / "جاري الانضمام…" |
 
-## Loaded
+## Loading
 
-Preview (F-001-11): authored title, organizer display name, timezone name, day windows, per-person budget with currency, step names. Option labels, answered count, threshold, other people's statuses, starting points, and any itinerary are absent (N-001-18).
+Header and a preview-card placeholder.
 
-Two actions:
+## Preview
 
-- Join with an account. Success uses the account display name and opens the landing for that participant. The same account already on the plan opens that existing participant (N-001-20) and does not add a second one.
-- Join without an account. The name field is shown. Success creates a new participant even if the name matches someone else (N-001-17). The new session opens the response surface while `collecting` or `blocked`, and the proposal surface while `proposed` (F-001-39).
+Title, "Organized by {name}", timezone name, day windows, per-person budget with currency, and each step's name followed by its option labels in order (F-002-26). Answered count, threshold, other people and starting points are absent. Actions: "Join with an account" and "Join without an account".
 
-No password field on the without-account path.
+## Without an account
+
+The name field with its copy and "Join" (primary). No password field.
+
+## Pending
+
+The pressed action shows "Joining…" and is disabled.
+
+## Error, name required
+
+"Enter a display name." / "اكتب اسم." under the field. No participant is created.
+
+## Error, join failed
+
+"Join did not succeed. Try again." / "الانضمام منجحش. حاول تاني." in `danger`. Still not a participant (N-001-3). Both actions remain.
+
+## Error, unknown link
+
+"This link does not open a plan. Ask the organizer for a new one." / "الرابط ده مش بيفتح خطة. اطلب رابط جديد من المنظّم." in `danger`. No title, form or list.
+
+## Cancelled
+
+Title and "This plan was cancelled by {organizer}." / "{organizer} لغى الخطة دي." No preview details and no join action (F-002-24).
