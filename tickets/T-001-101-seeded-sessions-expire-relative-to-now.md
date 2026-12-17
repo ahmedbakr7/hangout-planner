@@ -2,7 +2,7 @@
 id: T-001-101
 title: "Tests: seeded live sessions expire relative to now, not on fixed 2026/2027 dates"
 type: test
-status: ready
+status: in_review
 risk: low
 depends_on: [T-001-92, T-001-94, T-001-95]
 files:

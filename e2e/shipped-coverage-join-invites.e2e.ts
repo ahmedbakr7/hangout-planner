@@ -558,7 +558,7 @@ describe("join by token (T-001-14)", () => {
     expect(await participantCount(plan.id)).toBe(PARTICIPANT_CAP);
   }, 120_000);
 
-  it("T-001-94/AC-1 T-001-14/AC-8 the join-by-token handler tests use Postgres from DATABASE_URL", async () => {
+  it("T-001-94/AC-1 T-001-14/AC-8 T-001-101/AC-3 the join-by-token handler tests use Postgres from DATABASE_URL", async () => {
     await expectHandlerTestsUseDatabaseUrl(
       ["src/app/api/v1/join/[token]/route.test.ts"],
       ["accounts", "participants", "plans"],
@@ -648,7 +648,7 @@ describe("opening and in-app join (T-001-15)", () => {
     expect(await snapshot(plan.id)).not.toEqual(before);
   });
 
-  it("T-001-94/AC-2 T-001-15/AC-7 the opening and in-app join handler tests use Postgres from DATABASE_URL", async () => {
+  it("T-001-94/AC-2 T-001-15/AC-7 T-001-101/AC-3 the opening and in-app join handler tests use Postgres from DATABASE_URL", async () => {
     await expectHandlerTestsUseDatabaseUrl(
       ["src/app/api/v1/plans/[planId]/join/route.test.ts", "src/app/api/v1/plans/[planId]/opening/route.test.ts"],
       ["invitations", "participants", "plans"],
